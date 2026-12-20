@@ -3,7 +3,21 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Open Road GT · Rivals</title>
+<title>Open Road GT – Free Browser Racing Game</title>
+<meta name="description" content="Play Open Road GT free in your browser. Choose the AI difficulty and race against rivals, or switch to Time Trial to beat your best time.">
+<link rel="canonical" href="https://lazydoggo123.github.io/open_road_gt/">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "VideoGame",
+  "name": "Open Road GT",
+  "url": "https://lazydoggo123.github.io/open_road_gt/",
+  "genre": "Racing",
+  "gamePlatform": "Web browser",
+  "inLanguage": "en",
+  "isAccessibleForFree": true
+}
+</script>
 <style>
 :root{--accent:#c2fa51;--ink:#090e15;--muted:#bdc9d4;--glass:rgba(10,16,24,.88)}
 *{box-sizing:border-box}body{background:#10151b;margin:0;color:#fff;overflow:hidden;font:15px Arial,sans-serif;font-variant-numeric:tabular-nums}
@@ -827,7 +841,7 @@ html:has(body.mobile),body.mobile{width:100%;height:100%;overflow:hidden}
 <div class="quickMenu"><button id="padInfo" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 26 23"><rect x="1" y="2" width="20" height="14" rx="2"/><path d="M11 16v4M6 20h8"/><rect x="16" y="8" width="9" height="14" rx="2" style="fill:#0b1521"/><path d="M20 19h1"/></svg>Device <span id="padLabel">Auto</span></button>
 <button id="openBoard" aria-label="Leaderboard"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3H18V7C18 17 6 17 6 7ZM6 5H2Q2 12 8 12M18 5H22Q22 12 16 12M12 15V20M6 21H18"/></svg>Leaderboard <kbd>L</kbd></button></div>
  <main class="setup" id="setup"><div class="brand"><i class="slant"></i><span id="tourLabel">Rivals</span> / ROUTE <span id="code">01</span></div>
- <h1>OPEN<br>ROAD<em>GT</em></h1>
+ <h1 aria-label="Open Road GT">OPEN<br>ROAD<em>GT</em></h1>
 <div id="modePicker" role="group" aria-label="Driving mode">
  <button id="vsMode" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M3 21V4Q7 1 12 4T21 4V15Q17 18 12 15T3 15M9 4V14M15 6V16M3 9Q7 6 12 9T21 9"/></svg>Rivals</button>
  <button id="ttMode" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="14" r="8.3"/><path d="M9 2H15M12 2V5M12 14L17 10M19 7L21 5"/></svg>Time trial</button>
