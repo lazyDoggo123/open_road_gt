@@ -869,7 +869,7 @@ html:has(body.mobile),body.mobile{width:100%;height:100%;overflow:hidden}
   <div class="label">Collection <b id="ownedCount"></b></div>
   <div class="shopFilters"><button id="filterAll" aria-pressed="true">All cars</button><button id="filterNew" aria-pressed="false">New · 3</button><button id="filterMine" aria-pressed="false">Owned</button></div>
   <div id="inventory"></div>
-  <p class="earn">Earn 400–1,000 credits per finish, plus 10 for each obstacle you dodge.</p>
+  <p class="earn">Longer routes, narrow roads and closer obstacles pay more. Earn 10 extra credits per dodge.</p>
  </div>
  <div class="shopRight">
   <div class="shopName"><h3 id="carTitle"></h3><div id="carNote"></div><button id="listen" aria-pressed="false"><svg viewBox="0 0 24 18" width="22" height="18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M2 7v4m5-8v12m5-14v16m5-13v10m5-8v6"/></svg><span id="listenLabel">Hear engine</span><span id="voiceName"></span></button></div>
@@ -1596,6 +1596,13 @@ let roadWidth=standardWidth,halfRoad=roadWidth/2,extraSide=0,finishHalf=halfRoad
 // Track and car share the same height reference. Only Sunset Bridge has a sea below it.
 const bridgeSea=-24;
 const lengths=[3000,4000,5000,3500,4500,5500,4000,6000,5000,5500,6500,7000], $=id=>document.getElementById(id);
+const obstacleSpacing=[205,185,165,194,177,162,184,158,172,178,182,198];
+function routePayout(i){
+ const distancePay=400+400*(lengths[i]/1000-3);
+ const narrowBonus=(maps[i].width||standardWidth)<=standardWidth?100:0;
+ const densityBonus=obstacleSpacing[i]<=175?75:0;
+ return distancePay+narrowBonus+densityBonus;
+}
 let lengthM,finishZ,arc,obstacles=[],sections=[],elapsed=0,racing=false,finished=false,hits=0,notice=0;
 const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
 function curve(z){
@@ -2370,7 +2377,7 @@ function makeObstacles(){
                 steel:mat(0xc7dfed),red:mat(0xff4623),rubber:mat(0x2c3442)};
  const orange=mat(0xff5818),white=mat(0xfff8eb),dark=mat(0x253143),red=mat(0xe53324);
  const sides=[1,-1,0,1,0,-1,1,-1,0];
- const spacing=[205,185,165,194,177,162,184,158,172,178,182,198][mapIndex];
+ const spacing=obstacleSpacing[mapIndex];
  // Compress the gaps toward the finish, reserving space to change lanes.
  for(let d=125,i=0;d<lengthM-95;d+=Math.round(Math.max(125,spacing*(1.12-.39*d/lengthM))),i++){
   const progress=d/lengthM;
@@ -3316,7 +3323,7 @@ function chooseCar(){
  persist();previewCar(browsing,c.name+(first?' purchased and equipped!':' equipped!')+' Change paint in the garage.');
 }
 function payPrize(){
- const base=400+150*(lengthM/1000-3),bonus=10*(obstacles.length-hits);
+ const base=routePayout(mapIndex),bonus=10*(obstacles.length-hits);
  fleet.credits+=base+bonus+prize;persist();wallet();
  $('reward').textContent='+'+format(base+bonus+prize)+' credits  ·  '+format(fleet.credits)+' total';
 }
@@ -3462,7 +3469,7 @@ function openTour(){
   const btn=document.createElement('button'),best=topFive(i,fleet.equipped)[0];
   btn.setAttribute('aria-pressed',i===mapIndex);
   btn.innerHTML='<img alt="" src="'+routePhotos[i]+'"><i>'+String(i+1).padStart(2,'0')+' &nbsp; / &nbsp; '+lengths[i]/1000+' km</i>'+
-   (wins[i]?'<em>★ '+difficulties[wins[i]-1]+'</em>':'')+'<b>'+m.name+(m.width?'<span class="wideMap">Wide</span>':'')+'</b><small>'+(best?'Best &nbsp; '+timeLabel(best.ms):'No time for '+currentCar.name)+'</small>';
+   (wins[i]?'<em>★ '+difficulties[wins[i]-1]+'</em>':'')+'<b>'+m.name+(m.width?'<span class="wideMap">Wide</span>':'')+'</b><small>Base pay: '+format(routePayout(i))+' CR<br>'+(best?'Best &nbsp; '+timeLabel(best.ms):'No time for '+currentCar.name)+'</small>';
   btn.onclick=()=>{$('tour').close();if(i!==mapIndex)nextMap(i-mapIndex);garage()};
   gallery.appendChild(btn);
  });
