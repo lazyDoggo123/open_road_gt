@@ -1020,9 +1020,11 @@ SOFTWARE.
 if(!window.THREE){document.querySelector('.panel').innerHTML='<h2>Could not load the 3D engine</h2><p>Please reopen the game in Chrome or Edge.</p>';return}
 const deviceKey='open-road-gt:device:v1',savedDevice=getData(deviceKey);
 let deviceMode=['pc','touch','pad'].includes(savedDevice)?savedDevice:'auto';
-let touchDetected=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0&&innerWidth<=1100;
+// Touchscreen laptops can have a mouse as their primary pointer.
+const coarsePointer=matchMedia('(pointer:coarse)');
+let preferTouch=coarsePointer.matches;
 // A phone with an external keyboard still needs the compact layout.
-let mobile=touchDetected||deviceMode==='touch';
+let mobile=coarsePointer.matches||deviceMode==='touch';
 const touch={left:false,right:false,gas:false,brake:false,hand:false};
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x9bd3f0);scene.fog=new THREE.Fog(0x9bd3f0,90,360);
 const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,800);
@@ -4244,8 +4246,14 @@ function readPad(time){
 $('padClose').onclick=()=>$('padHelp').close();
 addEventListener('gamepaddisconnected',e=>{if(e.gamepad.index===pad.index)releasePad()});
 addEventListener('blur',()=>{clearDrive();pad.ready=false;pad.dir=0});
-function manualControl(){
- if(deviceMode==='auto'){clearDrive();padMode(false)}
+function manualControl(e){
+ const isTouch=e.pointerType==='touch';
+ const changed=preferTouch!==isTouch;
+ preferTouch=isTouch;
+ if(deviceMode==='auto'){
+  clearDrive();
+  padMode(false,changed);
+ }else if(changed&&deviceMode==='pad'&&!pad.active)padMode(false,true);
  if(audio?.ctx.state==='suspended')audio.ctx.resume().catch(()=>{});
 }
 addEventListener('pointerdown',manualControl,true);
@@ -4272,8 +4280,10 @@ function releaseTouch(){
  for(const b of holds){touch[b.dataset.hold]=false;b.classList.remove('pressed')}
 }
 function updateTouchMode(){
- document.body.classList.toggle('mobile',mobile);
  const showTouch=touchDriving();
+ const wasMobile=mobile;
+ mobile=coarsePointer.matches||showTouch;
+ document.body.classList.toggle('mobile',mobile);
  document.body.classList.toggle('touching',showTouch);
  if(!showTouch)releaseTouch();
  if(showTouch){
@@ -4282,10 +4292,11 @@ function updateTouchMode(){
   $('guide').hidden=true;
  }
  refreshDevices();
+ if(wasMobile!==mobile)resizeGame();
 }
 for(const b of holds){
  b.addEventListener('pointerdown',e=>{
-  if(!activeRace()||e.button!==0)return;
+  if(!touchDriving()||!activeRace()||e.button!==0)return;
   e.preventDefault();
   b.setPointerCapture(e.pointerId);
   setFinger(e.pointerId,b);
@@ -4321,13 +4332,6 @@ touchAction('touchReset',recover);
 addEventListener('blur',releaseTouch);
 addEventListener('pagehide',()=>{releaseTouch();pauseGame()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseTouch()});
-addEventListener('pointerdown',e=>{
- if(e.pointerType!=='touch'||touchDetected)return;
- touchDetected=true;
- if(mobile)return;
- mobile=true;updateTouchMode();
- if(!playing)garage();
-},true);
 function raceProjection(){
  camera.clearViewOffset();
  const portrait=mobile&&innerHeight>innerWidth;
@@ -4348,7 +4352,7 @@ function resizeGame(){
 addEventListener('resize',resizeGame);
 const choices=Array.from($('deviceOptions').querySelectorAll('button'));
 function touchDriving(){
- return deviceMode==='touch'||(deviceMode!=='pc'&&!pad.active&&touchDetected);
+ return deviceMode==='touch'||(deviceMode!=='pc'&&!pad.active&&preferTouch);
 }
 function refreshDevices(){
  const connected=pad.index!==-1;
@@ -4374,10 +4378,8 @@ for(const b of choices)b.onclick=()=>{
  deviceMode=b.dataset.device;
  if(!putData(deviceKey,deviceMode))$('storageWarn').hidden=false;
  keys={};releaseTouch();clearDrive();pad.dir=0;
- mobile=touchDetected||deviceMode==='touch';
  $('devices').close();
  padMode(pad.index!==-1&&(deviceMode==='auto'||deviceMode==='pad'),true);
- resizeGame();
 };
 controllerStatus(null);
 updateTouchMode();
