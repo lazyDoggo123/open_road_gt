@@ -517,7 +517,7 @@ body .padTarget{outline:3px solid white!important;outline-offset:-3px!important;
 .touching:not(:has(.veil:not([hidden]),dialog[open])) #touchDrive{display:block}
 .touching :is(.buttons,#guide,#driveHelp,#pit kbd){display:none}
 .touching:not(:has(.veil:not([hidden]),dialog[open])){touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-#touchDrive{position:fixed;inset:0;pointer-events:none;z-index:4}
+#touchDrive{position:fixed;inset:0;touch-action:none;z-index:4}
 #touchDrive>div{position:absolute;display:flex;align-items:flex-end;gap:var(--gap);pointer-events:auto;touch-action:none}
 #touchDrive button{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:4px;touch-action:none;border:1.4px solid #dcefff80;color:#fff;background:linear-gradient(145deg,#1d304ad9,#06101ee6);box-shadow:0 3px 10px #0004,inset 0 1px 1px #fff2;border-radius:20px;height:var(--key);width:var(--key);font:bold 11px Arial;letter-spacing:.6px;text-transform:uppercase;transition:background-color .08s}
 #touchDrive svg{width:52%;height:auto;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:2.4;fill:none;pointer-events:none}
@@ -4590,7 +4590,16 @@ for(const b of holds){
  });
  for(const event of ['pointerup','lostpointercapture','pointercancel'])b.addEventListener(event,e=>setFinger(e.pointerId,null));
 }
-$('touchDrive').oncontextmenu=e=>e.preventDefault();
+// Some mobile browsers still zoom on rapid taps despite touch-action.
+// Cancel browser gestures on the race overlay without filtering any pointer input.
+const driveOverlay=$('touchDrive');
+function preventDriveZoom(e){
+ if(activeRace()&&touchDriving()&&e.cancelable)e.preventDefault();
+}
+for(const event of ['touchstart','touchend','gesturestart','gesturechange','dblclick']){
+ driveOverlay.addEventListener(event,preventDriveZoom,{passive:false});
+}
+driveOverlay.oncontextmenu=e=>e.preventDefault();
 // Secondary fingers don't reliably generate click events during a held pedal.
 function touchAction(id,action){
  const b=$(id);
