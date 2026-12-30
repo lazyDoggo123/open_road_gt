@@ -152,6 +152,7 @@ body:has(.veil:not([hidden])) :is(.hud,.pace,.bottom,.help,.buttons){display:non
 #board td{height:clamp(43px,7vh,60px);background:#ffffff09;font-size:15px}
 #board :is(td,th):first-child{width:11%;text-align:center;border-radius:7px 0 0 7px}
 #board :is(td,th):nth-child(2){width:15%}
+#board td:nth-child(2){white-space:normal;overflow-wrap:anywhere}
 #board :is(td,th):nth-child(3){width:32%}
 #board :is(td,th):nth-child(4){width:17%;text-align:center}
 #board :is(td,th):last-child{text-align:right;border-radius:0 7px 7px 0}
@@ -168,8 +169,8 @@ body:has(.veil:not([hidden])) :is(.hud,.pace,.bottom,.help,.buttons){display:non
 #boardHint{color:#c8d6e4;line-height:1.4;font-size:13px;margin-top:10px}
 #boardHint strong,#placement{color:var(--accent)}
 #placement{font-weight:bold;margin:6px 0}
-#tagLabel{font-size:13px;color:#d9e2ed}
-#driverTag{font:bold 14px Arial;text-align:center;letter-spacing:2px;width:66px;padding:6px;border-radius:5px;background:#26384d;border:1px solid #ffffff52;color:white;text-transform:uppercase;margin-left:6px}
+#tagLabel{font-size:13px;color:#d9e2ed;min-width:0}
+#driverTag{font:bold 14px Arial;text-align:center;letter-spacing:1px;width:min(260px,calc(100% - 75px));box-sizing:border-box;padding:6px;border-radius:5px;background:#26384d;border:1px solid #ffffff52;color:white;text-transform:uppercase;margin-left:6px}
 #win{overflow:auto;padding:12px}
 #win .panel{padding:22px 25px;margin:auto}
 #win .panel h2{font-size:32px;margin-top:7px}
@@ -977,7 +978,7 @@ html:has(body.mobile),body.mobile{width:100%;height:100%;overflow:hidden}
 </dialog>
 <div id="win" class="veil" hidden><div class="panel">
 <div class="brand"><i class="slant"></i><span id="finishMode">Finish</span></div><h2 id="finishTitle">You made it!</h2>
-<p id="result"></p><strong id="time"></strong><p id="placement"></p><label id="tagLabel">Driver tag <input id="driverTag" aria-label="Driver tag" maxlength="3" autocomplete="off" spellcheck="false" value="YOU"></label>
+<p id="result"></p><strong id="time"></strong><p id="placement"></p><label id="tagLabel">Driver tag <input id="driverTag" aria-label="Driver tag" maxlength="15" autocomplete="off" spellcheck="false" value="YOU"></label>
 <div id="finishStats"></div><p id="dodges"></p><p id="reward"></p>
 <p id="boardWarn" hidden>Times are only available until this game closes.</p><div id="finishActions"><button id="finishBoard">Leaderboard<span class="pcKey"> · L</span></button><button id="film">Watch replay</button></div>
 <div class="aiOptions" id="finishOptions">
@@ -3114,7 +3115,8 @@ if(freeCars){
 // combined top five. Keep equal times in their original finish order.
 const boardKey='open-road-gt:times:v1';
 let boardMap=0,boardCar=0,latest=null,defaultTag='YOU',boardWritable=true;
-const safeTag=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,3);
+const tagLimit=$('driverTag').maxLength;
+const safeTag=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,tagLimit);
 function readRecords(){
  const lists=maps.map(()=>[]);
  try{
