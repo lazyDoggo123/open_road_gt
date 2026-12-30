@@ -31,7 +31,7 @@ button:focus-visible{outline:2px solid white;outline-offset:4px}button:hover{fil
 .brand{display:flex;align-items:center;gap:12px;font-size:11px;letter-spacing:3px;color:#e4e9eb;font-weight:800;text-transform:uppercase}
 .slant{display:inline-block;height:13px;width:30px;background:repeating-linear-gradient(90deg,var(--accent) 0 7px,transparent 7px 10px);transform:skew(-24deg)}
 h1{margin:clamp(14px,3.4vh,36px) 0 0;font:italic 950 min(7.28vw,12.7vh,103px)/.84 Arial,sans-serif;letter-spacing:.002em}
-h1 em{font-size:.58em;letter-spacing:-.02em;color:var(--accent);padding-left:.14em}
+h1 em{font-size:.58em;letter-spacing:-.02em;color:var(--accent)}
 .tagline{font-size:clamp(13px,1.2vw,17px);line-height:1.44;color:#d6e0ea;max-width:365px;margin:2.2vh 0 3.7vh}
 .label{display:flex;justify-content:space-between;align-items:center;font:bold 11px Arial;letter-spacing:2px;text-transform:uppercase;color:#c1cdd4}
 .label b{letter-spacing:1px;color:#fff}
@@ -252,7 +252,7 @@ body:has(.veil:not([hidden])) :is(.hud,.pace,.bottom,.help,.buttons){display:non
 /* Rivals event selection and in-race display */
 #setup{margin:auto 0;pointer-events:auto;width:clamp(305px,31vw,425px)}
 #setup .brand{letter-spacing:2.2px;color:#e6efef}
-#setup h1{font-size:min(7.1vw,10.65vh,99px);margin:2.2vh 0 2.7vh;letter-spacing:-.04em}
+#setup h1{font-size:min(7.1vw,10.65vh,99px);margin:2.2vh 0 2.7vh;letter-spacing:-.04em;text-transform:uppercase}
 #setup h1 em{letter-spacing:-.06em}
 #modePicker{display:flex;gap:3px;padding:4px;background:#050e1bd9;border:1px solid #9ebcd74d;border-radius:9px}
 #modePicker button{flex:1;display:flex;gap:9px;justify-content:center;align-items:center;border-radius:6px;font-weight:800;font-size:15px;min-height:clamp(34px,5vh,48px);color:#d2e0ec}
@@ -590,7 +590,6 @@ body .padTarget{outline:3px solid white!important;outline-offset:-3px!important;
 .mobile #setup .brand,.mobile #corner{display:none}
 .mobile #setup h1 br{display:none}
 .mobile #setup h1{white-space:nowrap;position:absolute;top:var(--edgeT);margin:0;font-size:26px;text-shadow:0 2px 10px #0008;line-height:40px;pointer-events:none}
-.mobile #setup h1 em{padding-left:4px}
 @media(orientation:portrait){
  .mobile #start:not(.shopping){align-items:flex-end;justify-content:center;padding:0 var(--edgeR) var(--edgeB) var(--edgeL);background:linear-gradient(#051020bf,transparent 22%,#06132138 35%,#06101bf2 56%,#06101b)}
  .mobile #start:not(.shopping) #setup{width:min(100%,470px);margin:0 auto;padding:0;flex-shrink:0;align-self:flex-start;margin-top:auto}
@@ -843,7 +842,7 @@ html:has(body.mobile),body.mobile{width:100%;height:100%;overflow:hidden}
 <div class="quickMenu"><button id="padInfo" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 26 23"><rect x="1" y="2" width="20" height="14" rx="2"/><path d="M11 16v4M6 20h8"/><rect x="16" y="8" width="9" height="14" rx="2" style="fill:#0b1521"/><path d="M20 19h1"/></svg>Device <span id="padLabel">Auto</span></button>
 <button id="openBoard" aria-label="Leaderboard"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3H18V7C18 17 6 17 6 7ZM6 5H2Q2 12 8 12M18 5H22Q22 12 16 12M12 15V20M6 21H18"/></svg>Leaderboard <kbd>L</kbd></button></div>
  <main class="setup" id="setup"><div class="brand"><i class="slant"></i><span id="tourLabel">Rivals</span> / ROUTE <span id="code">01</span></div>
- <h1 aria-label="Open Road GT">OPEN<br>ROAD<em>GT</em></h1>
+ <h1>Open <br>Road<em> GT</em></h1>
 <div id="modePicker" role="group" aria-label="Driving mode">
  <button id="vsMode" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M3 21V4Q7 1 12 4T21 4V15Q17 18 12 15T3 15M9 4V14M15 6V16M3 9Q7 6 12 9T21 9"/></svg>Rivals</button>
  <button id="ttMode" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="14" r="8.3"/><path d="M9 2H15M12 2V5M12 14L17 10M19 7L21 5"/></svg>Time trial</button>
