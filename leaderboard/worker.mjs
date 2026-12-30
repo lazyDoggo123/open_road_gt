@@ -1,13 +1,15 @@
 const origin = 'https://lazydoggo123.github.io';
 const lengths = [3000,4000,5000,3500,4500,5500,4000,6000,5000,5500,6500,7000];
 const obstacles = [15,23,32,19,27,36,23,40,31,33,38,38];
-const speeds = [216,205,246,198,270,225,210,255,300,326,355,390,282,365,380];
+// Maximum speeds include all three engine/turbo stages and the special edition bonus.
+const maxSpeeds = [216,205,246,198,270,225,210,255,300,326,355,390,282,365,380]
+  .map((speed,i)=>(speed+54)*(i>=12?1.2:1));
 const between = (x,min,max) => Number.isSafeInteger(x) && x>=min && x<=max;
 function valid(s) {
-  return s && between(s.map,0,lengths.length-1) && between(s.car,0,speeds.length-1)
+  return s && between(s.map,0,lengths.length-1) && between(s.car,0,maxSpeeds.length-1)
     && between(s.paint,0,8) && s.total===obstacles[s.map] && between(s.clear,0,s.total)
     // Allow fully upgraded cars and some leeway for cutting corners.
-    && between(s.ms, lengths[s.map]*3600/(speeds[s.car]+54)*.85, 86400000)
+    && between(s.ms, lengths[s.map]*3600/maxSpeeds[s.car]*.85, 86400000)
     && typeof s.tag==='string' && /^[A-Z0-9]{1,15}$/.test(s.tag)
     && typeof s.key==='string' && /^[a-f0-9]{32}$/.test(s.key) && between(s.rev,0,1000000);
 }
@@ -34,7 +36,7 @@ async function handle(request,env) {
   if(request.method==='GET') {
     const map = Number(url.searchParams.get('map')??0);
     const car = Number(url.searchParams.get('car')??-1);
-    if(!between(map,0,lengths.length-1)||!between(car,-1,speeds.length-1)) return reply({error:'Unknown filter'},400);
+    if(!between(map,0,lengths.length-1)||!between(car,-1,maxSpeeds.length-1)) return reply({error:'Unknown filter'},400);
     const query = db.prepare('SELECT id,car,paint,tag,ms,dodged AS clear,total FROM finishes WHERE map=?'+
       (car===-1?'':' AND car=?')+' ORDER BY ms,id LIMIT 5');
     const {results} = await (car===-1?query.bind(map):query.bind(map,car)).all();

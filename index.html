@@ -1224,7 +1224,7 @@ const cars=[
  {name:'Nova XR',type:'Prototype',price:3200,paint:8,kmh:300,power:1.32,turn:1.16,trail:.70,note:'Electric acceleration and a low center of gravity.'},
  {name:'Lynx R12',type:'V12 grand tourer',price:4800,paint:1,kmh:326,power:1.38,turn:1.17,trail:.91,note:'A smooth V12 with the best rough-road grip of the three new cars.'},
  {name:'Specter LM',type:'Endurance racer',price:7200,paint:0,kmh:355,power:1.49,turn:1.26,trail:.76,note:'Sharp steering and a long rear wing for fast corners.'},
- {name:'Zenith X',type:'Hypercar',price:10000,paint:5,kmh:390,power:1.61,turn:1.14,trail:.64,note:'The fastest car in the garage. Brake early for tight bends.'},
+ {name:'Zenith X',type:'Hypercar',price:10000,paint:5,kmh:390,power:1.61,turn:1.14,trail:.64,note:'The fastest car you can buy with credits. Brake early for tight bends.'},
  {name:'Tempest R',type:'Rally special',special:'tempest',base:9,paint:6,kmh:282,power:1.28,turn:1.19,trail:1.5,
   goal:1,level:1,note:'A rally coupe with a raised wing and long-travel suspension.'},
  {name:'Ion LM',type:'Electric special',special:'ion',base:10,paint:5,kmh:365,power:1.57,turn:1.24,trail:.72,
@@ -3064,10 +3064,17 @@ const parts=[
  {name:'Sport tires',price:300,effect:'Turn 4% faster and get 6% more sideways grip on the road.',icon:'M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12M18 12A6 6 0 1 1 6 12A6 6 0 1 1 18 12M12 12V6M12 12L18 11M12 12L15 17M12 12L9 17M12 12L6 11'},
  {name:'Race brakes',price:250,effect:'Add 12% of stock braking power to slow down faster before corners.',icon:'M21 13A9 9 0 1 1 11 3M14 2A10 10 0 0 1 22 10H17Q16 7 14 7ZM15 12A3 3 0 1 1 9 12A3 3 0 1 1 15 12M6 12H6.3M12 18H12.3M8 8H8.3'}
 ];
+// Apply the edition bonus after upgrades. Rivals still use the original pace class.
+const editionBonus=car=>car.special?1.2:1;
+const speedLimit=Math.max(...cars.map(c=>(c.kmh+54)*editionBonus(c)));
+const turnLimit=Math.max(...cars.map(c=>c.turn*1.12*editionBonus(c)));
+const trailLimit=Math.max(...cars.map(c=>c.trail*editionBonus(c)));
 function tunedCar(i){
  const base=cars[i],[engine,turbo,boost,tires,brakes]=fleet.mods[i];
- return {...base,kmh:base.kmh+10*engine+8*turbo,power:base.power*(1+.05*engine),
-  turbo:.07*turbo,boost:.10*boost,turn:base.turn*(1+.04*tires),grip:1+.06*tires,braking:1+.12*brakes};
+ const bonus=editionBonus(base);
+ return {...base,kmh:Math.round((base.kmh+10*engine+8*turbo)*bonus*10)/10,power:base.power*(1+.05*engine)*bonus,
+  turbo:.07*turbo,boost:.10*boost,turn:base.turn*(1+.04*tires)*bonus,trail:base.trail*bonus,
+  grip:(1+.06*tires)*bonus,braking:(1+.12*brakes)*bonus};
 }
 const partName=(i,j)=>engines[i].electric&&parts[j].ev||parts[j].name;
 const partCost=(j,stage)=>parts[j].price*[1,2,4][stage];
@@ -3098,9 +3105,10 @@ function renderMods(message=''){
  }
  $('modName').textContent=partName(i,j);
  $('modStage').textContent=max?'All 3 stages installed':'Next upgrade  /  Stage '+(stage+1)+' of 3';
- $('modEffect').textContent=max?'This part is fully upgraded. Select another part to tune your car.':parts[j].effect;
- const gains=['','','Launch power','Turning','Brakes'],stepSize=[10,8,10,4,12][j];
- $('modGain').textContent=max?'':j<2?'Top speed  '+speed+' → '+(speed+stepSize)+' km/h':
+ const gains=['','','Launch power','Turning','Brakes'],stepSize=[10,8,10,4,12][j]*(j<2?editionBonus(cars[i]):1);
+ $('modEffect').textContent=max?'This part is fully upgraded. Select another part to tune your car.':
+  parts[j].effect.replace(/Add \d+ km\/h/,'Add '+stepSize+' km/h');
+ $('modGain').textContent=max?'':j<2?'Top speed  '+speed+' → '+format(speed+stepSize)+' km/h':
   gains[j]+'  +'+stage*stepSize+'% → +'+(stage+1)*stepSize+'%';
  $('install').disabled=max||short>0;
  $('install').textContent=max?'Fully upgraded':'Install stage '+(stage+1)+'  ·  '+format(cost)+' CR';
@@ -3477,8 +3485,8 @@ function previewCar(i,feedback=''){
  if(bounds.top<viewport.top)list.scrollTop+=bounds.top-viewport.top;
  if(bounds.bottom>viewport.bottom)list.scrollTop+=bounds.bottom-viewport.bottom;
  $('carTitle').textContent=c.name;$('carNote').textContent=c.note;
- $('maxKph').textContent=c.kmh+' km/h';$('speedBar').style.width=100*c.kmh/444+'%';
- for(const [label,bar,value] of [['handling','turnBar',c.turn/(1.26*1.12)],['offroad','gripBar',c.trail/1.6]]){
+ $('maxKph').textContent=c.kmh+' km/h';$('speedBar').style.width=100*c.kmh/speedLimit+'%';
+ for(const [label,bar,value] of [['handling','turnBar',c.turn/turnLimit],['offroad','gripBar',c.trail/trailLimit]]){
   $(label).textContent=Math.round(value*100)+'/100';$(bar).style.width=value*100+'%';
  }
  const locked=c.special&&!owned,short=c.special?0:c.price-fleet.credits;

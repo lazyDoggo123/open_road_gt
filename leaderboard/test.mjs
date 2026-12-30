@@ -89,7 +89,9 @@ assert.equal(viewer.topFive(1,0).length,0);
 console.log('Passed separate browsers, private tag migration, offline retry, public rendering and personal best isolation');
 
 for(const car of [12,13,14]){
-  const score={...first,car,key:String(car).repeat(16)};
+  const max=[403.2,502.8,520.8][car-12];
+  const score={...first,car,key:String(car).repeat(16),ms:Math.ceil(3000*3600/max*.95)};
+  assert.equal((await post({...score,ms:Math.floor(score.ms*.7)})).status,400);
   assert.equal((await post(score)).status,200);
   assert.equal((await get('?car='+car))[0].car,car);
 }
@@ -107,6 +109,21 @@ console.log('Passed special car times and developer gift isolation');
 const garage=new Function('assert',`
  ${section('const cars=[','const original=new THREE.Group()')}
  const wins=Array(12).fill(0),fleet={owned:[0],credits:100000,equipped:0};
+ ${section('const editionBonus=', 'const partName=')}
+ for(const stage of [0,3]){
+  fleet.mods=cars.map(()=>Array(5).fill(stage));
+  cars.forEach((c,i)=>{
+   const tuned=tunedCar(i),bonus=i<12?1:1.2;
+   const close=(a,b)=>assert(Math.abs(a-b)<1e-8);
+   close(tuned.kmh,(c.kmh+stage*18)*bonus);
+   close(tuned.power,c.power*(1+.05*stage)*bonus);
+   close(tuned.turn,c.turn*(1+.04*stage)*bonus);
+   close(tuned.trail,c.trail*bonus);
+   close(tuned.grip,(1+.06*stage)*bonus);
+   close(tuned.braking,(1+.12*stage)*bonus);
+   assert(tuned.kmh<=speedLimit&&tuned.turn<=turnLimit&&tuned.trail<=trailLimit);
+  });
+ }
  const freeCars=false,shopping=true,persist=()=>{},wallet=()=>{},checkGifts=()=>{};
  let browsing=0;
  ${section('function trophyCount(', 'const garageKey=')}
