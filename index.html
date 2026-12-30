@@ -966,7 +966,7 @@ html:has(body.mobile),body.mobile{width:100%;height:100%;overflow:hidden}
  </div>
 </div>
 <dialog id="board" aria-labelledby="boardTitle">
- <header><div><div class="brand"><i class="slant"></i>Local time trial</div>
+ <header><div><div class="brand"><i class="slant"></i><span id="boardScope">Global top five</span></div>
  <h2 id="boardTitle">LEADERBOARD</h2></div><button id="exitBoard" aria-label="Close leaderboard">×</button></header>
  <div id="courses" role="group" aria-label="Choose map"></div>
  <div id="classes" role="group" aria-label="Choose car"></div>
@@ -978,7 +978,7 @@ html:has(body.mobile),body.mobile{width:100%;height:100%;overflow:hidden}
 </dialog>
 <div id="win" class="veil" hidden><div class="panel">
 <div class="brand"><i class="slant"></i><span id="finishMode">Finish</span></div><h2 id="finishTitle">You made it!</h2>
-<p id="result"></p><strong id="time"></strong><p id="placement"></p><label id="tagLabel">Driver tag <input id="driverTag" aria-label="Driver tag" maxlength="15" autocomplete="off" spellcheck="false" value="YOU"></label>
+<p id="result"></p><strong id="time"></strong><p id="placement"></p><label id="tagLabel"><span id="tagCaption">Driver tag</span> <input id="driverTag" aria-label="Driver tag" maxlength="15" autocomplete="off" spellcheck="false" value="YOU"></label>
 <div id="finishStats"></div><p id="dodges"></p><p id="reward"></p>
 <p id="boardWarn" hidden>Times are only available until this game closes.</p><div id="finishActions"><button id="finishBoard">Leaderboard<span class="pcKey"> · L</span></button><button id="film">Watch replay</button></div>
 <div class="aiOptions" id="finishOptions">
@@ -3111,9 +3111,17 @@ if(freeCars){
  fleet.owned=cars.map((_,i)=>i);
  if(fleet.owned.includes(lastTestCar))fleet.equipped=lastTestCar;
 }
-// One local record list per course. The fastest five per car also cover the
-// combined top five. Keep equal times in their original finish order.
+// Personal bests stay on this device. Only new finishes on the published game are shared.
 const boardKey='open-road-gt:times:v1';
+const sharedBoard=location.origin==='https://lazydoggo123.github.io';
+const timesURL='https://open-road-gt-times.indigoolm2048.chatgpt.site/times';
+const pendingPrefix='open-road-gt:pending:v1:';
+const pendingRuns=new Map();
+let latestSubmission=null,latestPublicId=null,boardRequest=0,syncing=false;
+if(sharedBoard){
+ $('tagCaption').textContent='Public tag';
+ $('driverTag').setAttribute('aria-label','Public driver tag. Use a nickname.');
+}
 let boardMap=0,boardCar=0,latest=null,defaultTag='YOU',boardWritable=true;
 const tagLimit=$('driverTag').maxLength;
 const safeTag=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,tagLimit);
@@ -3122,7 +3130,7 @@ function readRecords(){
  try{
   const state=JSON.parse(localStorage.getItem(boardKey));
   if(!state)return lists;
-  defaultTag=safeTag(state.tag)||'YOU';
+  if(!sharedBoard||state.publicTag)defaultTag=safeTag(state.tag)||'YOU';
   lists.forEach((list,m)=>{
    if(!Array.isArray(state.runs?.[m]))return;
    for(const r of state.runs[m]){
@@ -3137,7 +3145,7 @@ function readRecords(){
 }
 const records=readRecords();
 function storeRecords(){
- try{localStorage.setItem(boardKey,JSON.stringify({tag:defaultTag,runs:records}));boardWritable=true}
+ try{localStorage.setItem(boardKey,JSON.stringify({tag:defaultTag,publicTag:sharedBoard,runs:records}));boardWritable=true}
  catch{boardWritable=false}
  $('boardWarn').hidden=boardWritable;
 }
@@ -3152,22 +3160,84 @@ function showBest(){
 }
 function recordFinish(){
  const list=records[mapIndex],car=fleet.equipped;
+ if(sharedBoard&&defaultTag==='YOU')defaultTag='RACER'+String(crypto.getRandomValues(new Uint32Array(1))[0]%100000).padStart(5,'0');
  latest={car,paint:colorIndex,ms:Math.max(1,Math.round(elapsed*1000)),tag:defaultTag,clear:obstacles.length-hits,total:obstacles.length};
  list.push(latest);list.sort((a,b)=>a.ms-b.ms);
  const own=list.filter(r=>r.car===car),place=own.indexOf(latest);
  if(own.length>5)list.splice(list.indexOf(own[5]),1);
- $('placement').textContent=place<5?rankNames[place]+' place for '+cars[car].name:'Outside the top five for '+cars[car].name;
+ $('placement').textContent=(sharedBoard?'Personal · ':'')+(place<5?rankNames[place]+' place for '+cars[car].name:'Outside the top five for '+cars[car].name);
  $('time').textContent=timeLabel(latest.ms);
- $('driverTag').value=defaultTag;$('tagLabel').hidden=place>=5;
+ $('driverTag').value=defaultTag;$('tagLabel').hidden=!sharedBoard&&place>=5;
  storeRecords();showBest();
+ if(sharedBoard){
+  latestPublicId=null;
+  latestSubmission={...latest,map:mapIndex,key:crypto.randomUUID().replaceAll('-',''),rev:0};
+  queueTime(latestSubmission);
+  syncTimes();
+ }
 }
 $('driverTag').onfocus=e=>e.target.select();
 $('driverTag').oninput=e=>{
  e.target.value=safeTag(e.target.value);
  if(!latest)return;
- defaultTag=e.target.value||'YOU';latest.tag=defaultTag;storeRecords();
+ defaultTag=e.target.value||latestSubmission?.tag||'YOU';latest.tag=defaultTag;storeRecords();
 };
-$('driverTag').onblur=e=>{e.target.value=defaultTag};
+function commitTag(){
+ if(!latestSubmission||defaultTag===latestSubmission.tag)return;
+ latestSubmission={...latestSubmission,tag:defaultTag,rev:latestSubmission.rev+1};
+ queueTime(latestSubmission);
+ syncTimes();
+}
+$('driverTag').onblur=e=>{e.target.value=defaultTag;commitTag()};
+$('driverTag').onkeydown=e=>{if(e.key==='Enter')e.target.blur()};
+
+// A private random key per finish makes retries safe and allows only its writer to rename it.
+function queueTime(run){
+ pendingRuns.delete(run.key);
+ pendingRuns.set(run.key,run);
+ if(!putData(pendingPrefix+run.key,run))$('boardWarn').hidden=false;
+}
+async function syncTimes(){
+ if(syncing||!pendingRuns.size)return;
+ syncing=true;
+ try{
+  for(const [key,run] of pendingRuns){
+   const response=await fetch(timesURL,{method:'POST',body:JSON.stringify(run),
+    credentials:'omit',keepalive:true,signal:AbortSignal.timeout(8000)});
+   if(!response.ok&&response.status!==400)break;
+   const result=await response.json();
+   if(response.ok&&!Number.isSafeInteger(result.id))break;
+   if(latestSubmission?.key===key)latestPublicId=result.id;
+   // A tag edit may have arrived while the previous revision was uploading.
+   if(pendingRuns.get(key)!==run)continue;
+   pendingRuns.delete(key);
+   const stored=getData(pendingPrefix+key);
+   if(stored&&stored.rev<=run.rev)try{localStorage.removeItem(pendingPrefix+key)}catch{}
+   if(!response.ok&&latestSubmission?.key===key)$('placement').textContent='Time saved locally only';
+  }
+ }catch{/* Keep unsent times for the next connection. */}
+ finally{
+  syncing=false;
+  if($('board').open)renderBoard();
+ }
+}
+if(sharedBoard){
+ try{
+  for(const key of Object.keys(localStorage)){
+   if(!key.startsWith(pendingPrefix))continue;
+   const run=getData(key);
+   if(run&&key===pendingPrefix+run.key)pendingRuns.set(run.key,run);
+  }
+ }catch{}
+ syncTimes();
+ addEventListener('online',syncTimes);
+ addEventListener('pagehide',commitTag);
+ setInterval(()=>{
+  if(document.hidden)return;
+  if(pendingRuns.size)syncTimes();
+  else if($('board').open)renderBoard();
+ },30000);
+}
 function makeFilter(holder,label,id){
  const btn=document.createElement('button');btn.type='button';btn.textContent=label;
  btn.onclick=()=>{if(holder==='courses')boardMap=id;else boardCar=id;renderBoard()};
@@ -3178,14 +3248,35 @@ maps.forEach((m,i)=>{
  sub.textContent=lengths[i]/1000+' km';btn.appendChild(sub);
 });
 makeFilter('classes','All cars',-1);cars.forEach((c,i)=>makeFilter('classes',c.name,i));
-function renderBoard(){
- const rows=topFive(boardMap,boardCar);
+async function renderBoard(){
+ const request=++boardRequest;
  Array.from($('courses').children).forEach((b,i)=>b.setAttribute('aria-pressed',i===boardMap));
  Array.from($('classes').children).forEach((b,i)=>b.setAttribute('aria-pressed',i===boardCar+1));
+ if(!sharedBoard)return drawBoard(topFive(boardMap,boardCar),false);
+ const filter=boardMap+':'+boardCar;
+ if($('places').dataset.filter!==filter){
+  $('places').dataset.filter=filter;
+  $('places').replaceChildren();
+  $('boardScope').textContent='Global top five';
+  $('boardHint').textContent='Loading global times…';
+ }
+ try{
+  const response=await fetch(timesURL+'?map='+boardMap+'&car='+boardCar,{credentials:'omit',signal:AbortSignal.timeout(8000)});
+  if(!response.ok)throw Error();
+  const rows=await response.json();
+  if(!Array.isArray(rows)||rows.length>5||rows.some(r=>!r||!cars[r.car]||!colors[r.paint]||!Number.isSafeInteger(r.ms)))throw Error();
+  if(request===boardRequest)drawBoard(rows,true);
+ }catch{
+  if(request===boardRequest)drawBoard(topFive(boardMap,boardCar),false);
+ }
+}
+function drawBoard(rows,global){
+ $('boardScope').textContent=global?'Global top five':'Local top five';
+ const place=global?rows.findIndex(r=>r.id===latestPublicId):rows.indexOf(latest);
  $('places').replaceChildren();
  for(let i=0;i<5;i++){
   const r=rows[i],tr=$('places').insertRow();
-  tr.className=!r?'empty':r===latest?'recent':'';
+  tr.className=!r?'empty':i===place?'recent':'';
   tr.insertCell().innerHTML='<b>'+(i+1)+'</b>';
   tr.insertCell().textContent=r?r.tag:'—';
   const model=tr.insertCell();
@@ -3196,9 +3287,9 @@ function renderBoard(){
   tr.insertCell().textContent=r?r.clear+' / '+r.total:'—';
   tr.insertCell().textContent=r?timeLabel(r.ms):'—';
  }
- const place=rows.indexOf(latest);
  const filter=boardCar<0?'all cars':cars[boardCar].name;
- $('boardHint').textContent=(!rows.length?'No finishes yet. ':'')+'Fastest five for '+filter+' on '+maps[boardMap].name+'. '+(boardWritable?'Saved in this browser.':'Available for this session only.');
+ const status=global?'':sharedBoard?'Global times unavailable. Showing personal times.':boardWritable?'Saved in this browser.':'Available for this session only.';
+ $('boardHint').textContent=(!rows.length?'No finishes yet. ':'')+'Fastest five for '+filter+' on '+maps[boardMap].name+'. '+status+(pendingRuns.size?' Waiting to sync.':'');
  if(place!==-1){
   const badge=document.createElement('strong');badge.textContent='Last run · '+rankNames[place]+' place. ';
   $('boardHint').prepend(badge);
@@ -3206,6 +3297,7 @@ function renderBoard(){
 }
 function openBoard(){
  if(shopping||playing&&!finished||$('board').open)return;
+ commitTag();syncTimes();
  boardMap=mapIndex;boardCar=fleet.equipped;renderBoard();$('board').showModal();
 }
 $('openBoard').onclick=$('finishBoard').onclick=openBoard;

@@ -1,0 +1,89 @@
+import {DatabaseSync} from 'node:sqlite';
+import {readFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+import worker from './worker.mjs';
+
+const db=new DatabaseSync(':memory:');
+db.exec(readFileSync(new URL('./drizzle/0000_times.sql',import.meta.url),'utf8'));
+const DB={prepare(sql){
+  const stmt=db.prepare(sql);
+  return {bind(...args){return {first:()=>stmt.get(...args),all:()=>({results:stmt.all(...args)})}}};
+}};
+const url='https://example.org/times',origin='https://lazydoggo123.github.io';
+async function post(score,source=origin){
+  const body=JSON.stringify(score);
+  return worker.fetch(new Request(url,{method:'POST',body,headers:{Origin:source,'Content-Length':String(body.length)}}),{DB});
+}
+async function get(filter=''){
+  const response=await worker.fetch(new Request(url+filter),{DB});
+  assert.equal(response.headers.get('Access-Control-Allow-Origin'),origin);
+  return response.json();
+}
+const run={map:0,car:0,paint:0,tag:'ROADRUNNER',ms:81000,clear:14,total:15,rev:0};
+const first={...run,key:'a'.repeat(32)};
+assert.equal((await post(first,'https://example.org')).status,403);
+for(const change of [{tag:'<X>'},{ms:1},{total:30},{car:99},{clear:16},{tag:'W'.repeat(16)}]){
+  assert.equal((await post({...first,...change})).status,400);
+}
+assert.deepEqual(await get(),[]);
+const id=(await (await post(first)).json()).id;
+assert.equal((await (await post({...first,tag:'NEWALIAS',rev:1})).json()).id,id);
+await post(first);
+assert.deepEqual(await get(),[{id,tag:'NEWALIAS',paint:0,car:0,ms:81000,clear:14,total:15}]);
+for(let i=0;i<8;i++)await post({...run,tag:'CAR'+i,key:String(i).repeat(32),car:1,ms:85000-i*1000});
+assert.deepEqual((await get()).map(r=>r.tag),['CAR7','CAR6','CAR5','NEWALIAS','CAR4']);
+assert.equal((await get('?car=1')).length,5);
+assert.equal((await get('?car=0')).length,1);
+assert.deepEqual(await get('?map=1'),[]);
+assert.equal(db.prepare('SELECT count(*) AS n FROM finishes').get().n,9);
+console.log('Passed shared results, top five, ties, filters, private keys, edits, retries and validation');
+
+// Exercise the actual game handlers with independent browser storage and the same test database.
+const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+const game=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].at(-1)[1];
+new Function(game);
+const section=(start,end)=>game.slice(game.indexOf(start),game.indexOf(end,game.indexOf(start)));
+const client=new Function('localStorage','fetch','document','location','addEventListener','setInterval',`
+ const $=id=>document.getElementById(id),maps=[{name:'A'},{name:'B'}],cars=[{name:'GT'},{name:'R'}],
+  colors=[1],lengths=[3000,4000],fleet={equipped:0},carArt=()=>'',obstacles=Array(23);
+ let elapsed=90,mapIndex=1,colorIndex=0,hits=1,playing=false,shopping=false;
+ ${section('function getData(key)','const prefs=')}
+ ${section('const boardKey=', 'let shopping=')}
+ return {recordFinish,renderBoard,topFive,waiting:()=>syncing,queue:()=>pendingRuns.size,
+  edit(tag){const field=$('driverTag');field.value=tag;field.oninput({target:field});field.onblur({target:field})}};
+`);
+function player(storage={},online=true){
+ const element=()=>({children:[],dataset:{},maxLength:15,setAttribute(){},prepend(){},append(){},
+  appendChild(child){this.children.push(child)},replaceChildren(){this.children=[]},
+  insertRow(){const row=element();this.appendChild(row);return row},
+  insertCell(){const cell=element();this.appendChild(cell);return cell}});
+ const elements={},dom={createElement:element,getElementById:id=>elements[id]??=element()};
+ const local={getItem:key=>local[key],setItem:(k,v)=>local[k]=v,removeItem:k=>delete local[k],...storage};
+ const fetch=async (target,opts)=>{
+  if(!online)throw Error('Offline');
+  if(opts.body)return post(JSON.parse(opts.body));
+  return worker.fetch(new Request(target),{DB});
+ };
+ const api=client(local,fetch,dom,{origin},()=>{},()=>{});
+ return {...api,local,elements,async wait(){while(api.waiting())await new Promise(r=>setImmediate(r))}};
+}
+const alice=player({'open-road-gt:times:v1':JSON.stringify({tag:'PRIVATE',runs:[]})});
+alice.recordFinish();
+assert.match(alice.elements.driverTag.value,/^RACER\d{5}$/);
+alice.edit('first');
+await alice.wait();
+const bob=player({},false);
+bob.recordFinish();bob.edit('second');await bob.wait();
+assert.equal(bob.queue(),1);
+await bob.renderBoard();
+assert.equal(bob.elements.boardScope.textContent,'Local top five');
+const reopened=player(bob.local);
+await reopened.wait();
+assert.equal(reopened.queue(),0);
+const viewer=player();
+viewer.elements.courses.children[1].onclick();
+await viewer.renderBoard();
+assert.equal(viewer.elements.boardScope.textContent,'Global top five');
+assert.deepEqual(viewer.elements.places.children.map(row=>row.children[1].textContent),['FIRST','SECOND','—','—','—']);
+assert.equal(viewer.topFive(1,0).length,0);
+console.log('Passed separate browsers, private tag migration, offline retry, public rendering and personal best isolation');
