@@ -1,7 +1,7 @@
 const origin = 'https://lazydoggo123.github.io';
 const lengths = [3000,4000,5000,3500,4500,5500,4000,6000,5000,5500,6500,7000];
 const obstacles = [15,23,32,19,27,36,23,40,31,33,38,38];
-const speeds = [216,205,246,198,270,225,210,255,300,326,355,390];
+const speeds = [216,205,246,198,270,225,210,255,300,326,355,390,282,365,380];
 const between = (x,min,max) => Number.isSafeInteger(x) && x>=min && x<=max;
 function valid(s) {
   return s && between(s.map,0,lengths.length-1) && between(s.car,0,speeds.length-1)
@@ -16,9 +16,20 @@ function reply(body,status=200) {
     'Access-Control-Allow-Origin':origin,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'
   }});
 }
-async function handle(request,db) {
+async function handle(request,env) {
+  const db=env.DB;
   const url = new URL(request.url);
   if(url.pathname==='/' && request.method==='GET') return Response.redirect(origin+'/open_road_gt/',302);
+  // Only the developer can configure gifts. Never expose another garage's grants.
+  if(url.pathname==='/gifts'){
+    if(request.method!=='POST')return reply({error:'Unsupported method'},405);
+    if(request.headers.get('Origin')!==origin)return reply({error:'Invalid origin'},403);
+    if(Number(request.headers.get('Content-Length'))!==16)return reply({error:'Invalid garage'},400);
+    const garage=await request.text();
+    if(!/^[A-F0-9]{16}$/.test(garage))return reply({error:'Invalid garage'},400);
+    const gifts=(env['GIFT_'+garage]||'').split(',').map(name=>name.trim());
+    return reply(['tempest','ion','eclipse'].filter(name=>gifts.includes(name)));
+  }
   if(url.pathname!=='/times') return reply({error:'Not found'},404);
   if(request.method==='GET') {
     const map = Number(url.searchParams.get('map')??0);
@@ -48,7 +59,7 @@ async function handle(request,db) {
 }
 export default {
   async fetch(request,env) {
-    try { return await handle(request,env.DB) }
+    try { return await handle(request,env) }
     catch { return reply({error:'Leaderboard temporarily unavailable'},503) }
   }
 };

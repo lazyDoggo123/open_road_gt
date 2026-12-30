@@ -28,3 +28,27 @@ The browser keeps its own personal records, garage, ghosts and race checkpoints.
 Older records are never imported into the public leaderboard. Pending results
 retry on reconnect or when the game reopens. Local file copies and development
 origins use personal records only.
+
+## Developer gifts
+
+Players open **Car Shop → Special** on the published game and select a locked
+car to see their 16-character Garage ID. This random ID belongs to the current
+browser profile. It is separate from the public driver tag.
+
+The Sites project owner can grant a car by setting a Worker environment variable
+named `GIFT_` followed by that uppercase Garage ID. Set the value to a
+comma-separated list of car keys, retaining any previous grants for the garage.
+Use the Sites environment variable settings on the leaderboard project. Apply
+the configuration to the live deployment and have the player click **Check gifts**
+in the same browser. Never put player IDs or admin credentials in this repository.
+
+| Key | Car | Alternative unlock |
+| --- | --- | --- |
+| `tempest` | Tempest R | Win a Rivals race at any difficulty |
+| `ion` | Ion LM | Win Rivals on three different maps at Pro difficulty |
+| `eclipse` | Eclipse | Developer gift only |
+
+The service only returns gifts for the submitted ID. There is no public grant
+endpoint. Claimed cars stay in the browser save, even if a grant is later removed.
+Clearing site data removes the Garage ID and garage. Local ownership is not
+tamper-proof.

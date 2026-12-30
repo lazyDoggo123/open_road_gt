@@ -87,3 +87,45 @@ assert.equal(viewer.elements.boardScope.textContent,'Global top five');
 assert.deepEqual(viewer.elements.places.children.map(row=>row.children[1].textContent),['FIRST','SECOND','—','—','—']);
 assert.equal(viewer.topFive(1,0).length,0);
 console.log('Passed separate browsers, private tag migration, offline retry, public rendering and personal best isolation');
+
+for(const car of [12,13,14]){
+  const score={...first,car,key:String(car).repeat(16)};
+  assert.equal((await post(score)).status,200);
+  assert.equal((await get('?car='+car))[0].car,car);
+}
+async function gifts(body,source=origin){
+  return worker.fetch(new Request('https://example.org/gifts',{method:'POST',body,
+    headers:{Origin:source,'Content-Length':String(body.length)}}),
+    {DB,GIFT_1122334455667788:'eclipse, ion, invalid'});
+}
+assert.deepEqual(await (await gifts('1122334455667788')).json(),['ion','eclipse']);
+assert.deepEqual(await (await gifts('1122334455667789')).json(),[]);
+assert.equal((await gifts('1122334455667788','https://example.org')).status,403);
+assert.equal((await gifts('invalid')).status,400);
+console.log('Passed special car times and developer gift isolation');
+
+const garage=new Function('assert',`
+ ${section('const cars=[','const original=new THREE.Group()')}
+ const wins=Array(12).fill(0),fleet={owned:[0],credits:100000,equipped:0};
+ const freeCars=false,shopping=true,persist=()=>{},wallet=()=>{},checkGifts=()=>{};
+ let browsing=0;
+ ${section('function trophyCount(', 'const garageKey=')}
+ ${section('function chooseCar()', 'function payPrize()')}
+ for(browsing of [12,13,14])chooseCar();
+ assert.deepEqual(fleet.owned,[0]);
+ assert.deepEqual(unlockSpecials(),[]);
+ wins[0]=1;
+ assert.deepEqual(unlockSpecials(),['Tempest R']);
+ wins[0]=wins[1]=3;wins[2]=2;
+ assert.deepEqual(unlockSpecials(),[]);
+ wins[2]=3;
+ assert.deepEqual(unlockSpecials(),['Ion LM']);
+ wins.fill(3);
+ assert.deepEqual(unlockSpecials(),[]);
+ assert.deepEqual(unlockSpecials(['eclipse']),['Eclipse']);
+ assert.deepEqual(unlockSpecials(['eclipse']),[]);
+ assert.deepEqual(fleet.owned,[0,12,13,14]);
+ assert.equal(fleet.credits,100000);
+`);
+garage(assert);
+console.log('Passed purchase blocks, distinct Pro wins, prior trophies and one-time gift claims');

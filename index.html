@@ -105,6 +105,8 @@ body:has(.veil:not([hidden])) :is(.hud,.pace,.bottom,.help,.buttons){display:non
 .carRow svg{width:27%;max-height:52px;flex:none}
 .carRow b{font-size:clamp(11px,1vw,15px);margin-left:auto;white-space:nowrap}
 .carRow b.own{color:var(--accent)}
+.carRow b.special,#filterSpecial[aria-pressed=false]{color:#ffd677}
+#shopStatus.gift{font-variant-numeric:tabular-nums;color:#ffd677;user-select:text;-webkit-user-select:text}
 .earn{margin:0;color:#d6e0e7;line-height:1.45;font-size:clamp(12px,1.1vw,16px)}
 .shopRight{display:flex;flex-direction:column;min-width:0;justify-content:space-between;padding-top:1.8vh}
 .shopName{text-shadow:0 2px 13px #03091599;display:flex;flex-direction:column;align-items:flex-end}
@@ -868,7 +870,7 @@ html:has(body.mobile),body.mobile{width:100%;height:100%;overflow:hidden}
  <div class="shopLeft">
   <h2>CAR <span>SHOP</span></h2>
   <div class="label">Collection <b id="ownedCount"></b></div>
-  <div class="shopFilters"><button id="filterAll" aria-pressed="true">All cars</button><button id="filterNew" aria-pressed="false">New · 3</button><button id="filterMine" aria-pressed="false">Owned</button></div>
+  <div class="shopFilters"><button id="filterAll" aria-pressed="true">All cars</button><button id="filterNew" aria-pressed="false">New · 3</button><button id="filterSpecial" aria-pressed="false">Special</button><button id="filterMine" aria-pressed="false">Owned</button></div>
   <div id="inventory"></div>
   <p class="earn">Longer routes, narrow roads and closer obstacles pay more. Earn 10 extra credits per dodge.</p>
  </div>
@@ -1222,15 +1224,22 @@ const cars=[
  {name:'Nova XR',type:'Prototype',price:3200,paint:8,kmh:300,power:1.32,turn:1.16,trail:.70,note:'Electric acceleration and a low center of gravity.'},
  {name:'Lynx R12',type:'V12 grand tourer',price:4800,paint:1,kmh:326,power:1.38,turn:1.17,trail:.91,note:'A smooth V12 with the best rough-road grip of the three new cars.'},
  {name:'Specter LM',type:'Endurance racer',price:7200,paint:0,kmh:355,power:1.49,turn:1.26,trail:.76,note:'Sharp steering and a long rear wing for fast corners.'},
- {name:'Zenith X',type:'Hypercar',price:10000,paint:5,kmh:390,power:1.61,turn:1.14,trail:.64,note:'The fastest car in the garage. Brake early for tight bends.'}
+ {name:'Zenith X',type:'Hypercar',price:10000,paint:5,kmh:390,power:1.61,turn:1.14,trail:.64,note:'The fastest car in the garage. Brake early for tight bends.'},
+ {name:'Tempest R',type:'Rally special',special:'tempest',base:9,paint:6,kmh:282,power:1.28,turn:1.19,trail:1.5,
+  goal:1,level:1,note:'A rally coupe with a raised wing and long-travel suspension.'},
+ {name:'Ion LM',type:'Electric special',special:'ion',base:10,paint:5,kmh:365,power:1.57,turn:1.24,trail:.72,
+  goal:3,level:3,note:'Electric prototype with instant torque and a twin-fin tail.'},
+ {name:'Eclipse',type:'Developer edition',special:'eclipse',base:11,paint:7,kmh:380,power:1.53,turn:1.19,trail:.82,
+  note:'A limited gold-trimmed hypercar given out by the developer.'}
 ];
 const original=new THREE.Group();
 for(const mesh of [...shell.children])original.add(mesh);
 shell.add(original);
 const bodies=[original];
 const whitePaint=mat(0xf1f5ee),goldPaint=enamel(0xd6a646,.3);
-function buildBody(i){
- const g=new THREE.Group();shell.add(g);bodies[i]=g;
+function buildBody(index){
+ const {special,base:i=index}=cars[index];
+ const g=new THREE.Group();shell.add(g);bodies[index]=g;
  const block=(w,h,d,m,x,y,z)=>box(g,w,h,d,m,x,y,z);
  const strut=(p,r,m)=>pipe(p,r,m,g);
  const disc=(r,d,x,y,z,m)=>{const mesh=part(g,new THREE.CylinderGeometry(r,r,d,28),m,x,y,z);mesh.rotation.x=Math.PI/2;return mesh};
@@ -1247,7 +1256,7 @@ function buildBody(i){
  }
  if(i>=9){
   const lynx=i===9,leMans=i===10;
-  const accent=lynx?chrome:leMans?whitePaint:goldPaint;
+  const accent=special==='ion'?new THREE.MeshBasicMaterial({color:0x33eeff}):lynx?chrome:leMans?whitePaint:goldPaint;
   const end=lynx?2.17:leMans?2.35:2.25;
   const profile=lynx?
    [[-2.23,.86,.62],[-1.82,1.02,.87],[-1.4,1.07,.93],[-.7,1.01,.93],[.35,.98,.92],[1.36,1.09,.99],[end,.97,.94]]:
@@ -1264,7 +1273,7 @@ function buildBody(i){
    fin.push([[-.023,h+.012,z],[.023,h+.012,z]]);
   }
   grid(g,rows,bodyMat);
-  if(leMans){grid(g,mid,whitePaint);grid(g,fin,trim)}
+  if(special||leMans){grid(g,mid,special==='tempest'?trim:accent);grid(g,fin,special==='tempest'?whitePaint:trim)}
   block(1.62,.25,4.24,trim,0,.29,0);
   for(const row of [rows[0],rows.at(-1)])grid(g,[row,row.map(([x,y,z])=>[x*.98,.18,z])],bodyMat);
   const roof=lynx?1.54:leMans?1.31:1.34;
@@ -1320,14 +1329,43 @@ function buildBody(i){
     disc(.111,.229,s*.145,.668,end+.014,chrome);disc(.085,.244,s*.145,.668,end+.016,trim);
    }
   }
-  if(lynx)block(1.93,.051,.22,bodyMat,0,1.002,2.107).rotation.x=-.16;
-  if(leMans){
+  if(special==='tempest'){
+   wing(1.39,2.04,2.04,trim);
+   block(.65,.12,.48,trim,0,1.56,.12);
+   block(.5,.065,.02,blackMetal,0,1.57,-.13);
+   for(const s of [-1,1]){
+    block(.075,.13,1.82,whitePaint,s*1.088,.38,0);
+    for(const z of [-.88,1.9])block(.29,.28,.05,trim,s*.93,.19,z);
+    for(const x of [.13,.39]){
+     block(.24,.24,.13,trim,s*x,.68,-2.31);
+     block(.19,.19,.03,lamp,s*x,.68,-2.39);
+    }
+   }
+  }else if(special==='ion'){
+   wing(1.49,2.09,2.26,accent);
+   block(2.22,.036,.065,accent,0,1.48,2.286);
+   block(1.89,.048,.035,accent,0,.68,end+.06);
+   for(const s of [-1,1]){
+    strut([[s*.44,1.18,.47],[s*.71,1.31,1.3],[s*1.01,1.44,2.1]],.056,accent);
+    block(.054,.38,1.12,trim,s*.78,1.08,1.42).rotation.x=-.19;
+    block(.19,.045,1.8,accent,s*1.043,.16,0);
+   }
+  }else if(special==='eclipse'){
+   block(1.98,.08,.39,goldPaint,0,1.02,2.08).rotation.x=-.12;
+   block(1.82,.055,.045,tail,0,.94,end+.045);
+   for(const s of [-1,1]){
+    strut([[s*.55,1.03,1.11],[s*.7,1.28,1.71],[s*.88,1.29,2.2]],.045,goldPaint);
+    block(.105,.28,.79,trim,s*.8,1.13,1.88).rotation.x=-.1;
+    for(let j=0;j<3;j++)block(.055,.33,.086,goldPaint,s*1.087,.59,.05+j*.18).rotation.x=-.42;
+   }
+  }else if(lynx)block(1.93,.051,.22,bodyMat,0,1.002,2.107).rotation.x=-.16;
+  else if(leMans){
    wing(1.456,2.094,2.23,whitePaint);
    block(.073,.46,1.86,bodyMat,0,1.118,1.23);
    block(.075,.04,1.84,whitePaint,0,1.345,1.23);
   }
-  if(i===11){wing(1.236,1.98,2.183,goldPaint);block(1.24,.034,.061,tail,0,.78,end+.05)}
-  badge(['LYNX','LM 10','ZENITH'][i-9],lynx?.505:.39,end+.056);
+  else if(i===11){wing(1.236,1.98,2.183,goldPaint);block(1.24,.034,.061,tail,0,.78,end+.05)}
+  badge(special?special.toUpperCase():['LYNX','LM 10','ZENITH'][i-9],lynx?.505:.39,end+.056);
  }else if(i>=5){
   const pickup=i===6,convertible=i===5,muscle=i===7,prototype=i===8;
   const half=pickup?1.054:1.022,level=pickup?1.237:muscle?1.04:.965;
@@ -1568,13 +1606,13 @@ const axleGroups=rollers.map(w=>w.parent);
 const rimPieces=rollers.flatMap(w=>w.children.filter(p=>p.material===alloy));
 function showCar(i){
  bodies.forEach((g,j)=>g.visible=j===i||(j===0&&i===2));
- const height=[1,1,.985,1.165,.96,.956,1.155,1,.961,1,.963,.983][i];
+ const height=[1,1,.985,1.165,.96,.956,1.155,1,.961,1,.963,.983,1.055,.963,.983][i];
  axleGroups.forEach((g,j)=>{
   g.position.y=.044+.433*height;
   g.scale.set(i===4?1.24:(i===3||i===6)?1.15:1,height,height);
   g.position.x=Math.sign(g.position.x)*(i===4?1.02:(i===3||i===6)?.998:.928);
  });
- rimPieces.forEach(p=>p.material=i===1||i===7||i===11?goldPaint:[4,2,8].includes(i)?blackMetal:i===5?chrome:alloy);
+ rimPieces.forEach(p=>p.material=[1,7,11,14].includes(i)?goldPaint:[4,2,8,13].includes(i)?blackMetal:i===12?whitePaint:i===5?chrome:alloy);
 }
 
 const maps=[
@@ -2506,6 +2544,8 @@ const engines=[
  {label:'Twin-turbo V8',idle:1280,limit:10400,pulses:[1,.54,.9,.66,1,.45,.88,.66],orders:[4,8,12,16],edge:.114,body:665,air:.24,level:.58,wobble:6,turbo:2130,tone:4},
  {label:'Quad-turbo W16',idle:970,limit:7800,pulses:[1,.35,.64,.45,.91,.61,.62,.56,.86,.33,.9,.43,1,.6,.8,.56],orders:[2,4,8,16],edge:.08,body:264,air:.19,level:.72,wobble:9,turbo:1470,tone:1.5}
 ];
+engines.push({...engines[6],label:'Rally V6',limit:8400},{...engines[8],label:'Tri-motor electric',limit:19500},
+ {...engines[9],label:'Competition V12',limit:9700});
 let audio=null,muted=false,previewEnd=0;
 function createAudio(ctx,destination){
  const out=ctx.createGain();out.gain.value=0;
@@ -2862,7 +2902,7 @@ function renderCamera(dt){
  if(onboard){
   const hood=viewIndex===3;
   distance=hood?-1.05:-2.85;
-  height=(hood?[1.43,1.54,1.39,1.79,1.15,1.36,1.62,1.5,1.26,1.46,1.24,1.29][fleet.equipped]:.77)+heave*.4;
+  height=(hood?[1.43,1.54,1.39,1.79,1.15,1.36,1.62,1.5,1.26,1.46,1.24,1.29][currentCar.base??fleet.equipped]:.77)+heave*.4;
   ahead=20;target=height-(hood?1.96:.72);
  }
  if(viewIndex===5){side=3.65;distance=6.5+camSpeed;height=3.4+.45*camSpeed;ahead=3}
@@ -3085,7 +3125,7 @@ $('upgrade').onclick=()=>openUpgrades(fleet.equipped);
 $('shopUpgrade').onclick=()=>openUpgrades(browsing);
 // Keep paid ownership separate so restoring prices won't erase purchased parts.
 const freeCars=false;
-if(freeCars)for(const car of cars)car.price=0;
+if(freeCars)for(const car of cars)if(!car.special)car.price=0;
 let lastTestCar;
 function loadFleet(){
  const fresh={credits:1000,mods:cars.map(()=>parts.map(()=>0)),owned:[0],equipped:0,paints:cars.map(c=>c.paint)};
@@ -3108,7 +3148,7 @@ function loadFleet(){
 const fleet=loadFleet();
 const purchased=fleet.owned,regularCar=fleet.equipped;
 if(freeCars){
- fleet.owned=cars.map((_,i)=>i);
+ fleet.owned=cars.map((_,i)=>i).filter(i=>!cars[i].special||purchased.includes(i));
  if(fleet.owned.includes(lastTestCar))fleet.equipped=lastTestCar;
 }
 // Personal bests stay on this device. Only new finishes on the published game are shared.
@@ -3320,11 +3360,11 @@ function wallet(){
  const owned=fleet.owned.includes(fleet.equipped);
  $('upgrade').disabled=!owned;
  $('upgrade').title=owned?'Upgrade '+currentCar.name:'Unlock this car in the car shop first';
- $('garageCount').textContent=freeCars?'All '+cars.length+' free':'Owned  ·  '+fleet.owned.length+' / '+cars.length;
+ $('garageCount').textContent='Owned  ·  '+fleet.owned.length+' / '+cars.length;
  $('prevOwned').disabled=$('nextOwned').disabled=fleet.owned.length<2;
  $('ownedName').textContent=currentCar.name;
  $('wallet').textContent=format(fleet.credits)+' credits';$('bank').textContent=format(fleet.credits);
- $('ownedCount').textContent=freeCars?'All '+cars.length+' free':fleet.owned.length+' / '+cars.length+' owned';
+ $('ownedCount').textContent=fleet.owned.length+' / '+cars.length+' owned';
  $('model').textContent=currentCar.name.toUpperCase()+'  /  '+currentCar.kmh+' KM/H';
 }
 function equip(){
@@ -3332,6 +3372,8 @@ function equip(){
  showCar(fleet.equipped);wallet();selectColor(fleet.paints[fleet.equipped]);
 }
 function carArt(i,paint=fleet.paints[i]){
+ const edition=cars[i].special;
+ i=cars[i].base??i;
  const tone='#'+colors[paint][1].toString(16).padStart(6,'0');
  const bodies=['M3 25L6 15L24 13L37 6H54L70 15L90 19L94 27H4Z',
  'M7 27L7 10L12 5H52L67 15L87 18L89 27Z',
@@ -3350,7 +3392,8 @@ function carArt(i,paint=fleet.paints[i]){
  'M29 13L38 8H54L65 14Z','M36 14Q48 3 62 14Z','M23 13L36 7H54L65 14Z','M35 13L44 8H52L63 15Z','M33 12L45 8H54L69 16Z'];
  const r=[3,4,6].includes(i)?9:7;
  return '<svg viewBox="0 0 100 38" aria-hidden="true"><path d="'+bodies[i]+'" fill="'+tone+'" stroke="#fff6"/><path d="'+windows[i]+'" fill="#112737" stroke="#c0d9e4" stroke-width=".8"/><path d="M6 20H77L93 24H7Z" fill="white" opacity=".23"/>'+
-  ([2,4,8,10,11].includes(i)?'<path d="M3 6H16V9H11V17H7V9H3Z" fill="#d2d8db"/>':'')+
+  (edition?'<path d="M2 4H18V7H12V14H8V7H2Z M8 18H81L91 21H8Z" fill="'+({tempest:'#fff',ion:'#33eeff',eclipse:'#ffd677'})[edition]+'"/>':
+   [2,4,8,10,11].includes(i)?'<path d="M3 6H16V9H11V17H7V9H3Z" fill="#d2d8db"/>':'')+
   [20,74].map(x=>'<circle cx="'+x+'" cy="26" r="'+r+'" fill="#080d16" stroke="#788697"/><circle cx="'+x+'" cy="26" r="'+(r*.52)+'" fill="#bac8d3"/><circle cx="'+x+'" cy="26" r="2" fill="#273549"/>').join('')+'</svg>';
 }
 for(const [i,c] of cars.entries()){
@@ -3359,30 +3402,75 @@ for(const [i,c] of cars.entries()){
  row.onclick=()=>previewCar(i);$('inventory').appendChild(row);
 }
 let shopFilter='All';
+const shopFilters=['All','New','Special','Mine'];
 function allowedCars(){
- return cars.map((c,i)=>i).filter(i=>shopFilter==='All'||(shopFilter==='New'?i>=9:fleet.owned.includes(i)));
+ return cars.map((c,i)=>i).filter(i=>shopFilter==='All'||(shopFilter==='New'?i>=9&&!cars[i].special:
+  shopFilter==='Special'?cars[i].special:fleet.owned.includes(i)));
 }
 function filterShop(mode){
  shopFilter=mode;
- for(const name of ['All','New','Mine'])$('filter'+name).setAttribute('aria-pressed',name===mode);
+ for(const name of shopFilters)$('filter'+name).setAttribute('aria-pressed',name===mode);
  const ids=allowedCars();
  Array.from($('inventory').children).forEach((row,i)=>row.hidden=!ids.includes(i));
  previewCar(ids.includes(browsing)?browsing:ids[0]);
 }
-for(const mode of ['All','New','Mine'])$('filter'+mode).onclick=()=>filterShop(mode);
+for(const mode of shopFilters)$('filter'+mode).onclick=()=>filterShop(mode);
+function trophyCount(c){return wins.filter(level=>level>=c.level).length}
+function unlockSpecials(gifts=[]){
+ const unlocked=[];
+ cars.forEach((c,i)=>{
+  if(!c.special||fleet.owned.includes(i))return;
+  if(!gifts.includes(c.special)&&!(c.goal&&trophyCount(c)>=c.goal))return;
+  fleet.owned.push(i);
+  if(freeCars)purchased.push(i);
+  unlocked.push(c.name);
+ });
+ if(unlocked.length){persist();wallet()}
+ return unlocked;
+}
+const garageKey='open-road-gt:gift-id:v1';
+let checkingGifts=false;
+function giftId(){
+ if(!sharedBoard)return '';
+ let id=getData(garageKey);
+ if(typeof id==='string'&&/^[A-F0-9]{16}$/.test(id))return id;
+ id=crypto.randomUUID().replaceAll('-','').slice(-16).toUpperCase();
+ return putData(garageKey,id)?id:'';
+}
+async function checkGifts(){
+ const id=giftId();
+ if(!id||checkingGifts)return;
+ checkingGifts=true;
+ $('buy').disabled=true;
+ $('buy').textContent='Checking gifts…';
+ let message;
+ try{
+  const response=await fetch(new URL('/gifts',timesURL),{method:'POST',body:id,credentials:'omit',signal:AbortSignal.timeout(8000)});
+  if(!response.ok)throw Error();
+  const gifts=await response.json();
+  if(!Array.isArray(gifts))throw Error();
+  const unlocked=unlockSpecials(gifts);
+  message=unlocked.length?'Gift received · '+unlocked.join(', '):'No new gifts';
+ }catch{message='Gift check unavailable. Try again.'}
+ finally{
+  checkingGifts=false;
+  if(shopping&&cars[browsing].special)previewCar(browsing,message);
+ }
+}
 function previewCar(i,feedback=''){
  stopPreview();$('voiceName').textContent=engines[i].label;
  browsing=i;const c=tunedCar(i),owned=fleet.owned.includes(i),selected=i===fleet.equipped;
  $('shopUpgrade').disabled=!owned;
  $('shopUpgrade').title=owned?'Upgrade '+c.name:'Unlock this car first';
- $('partCount').textContent=owned?'Upgrades installed  ·  '+fleet.mods[i].reduce((a,b)=>a+b,0)+' / 15':'Buy this car to upgrade it.';
+ $('partCount').textContent=owned?'Upgrades installed  ·  '+fleet.mods[i].reduce((a,b)=>a+b,0)+' / 15':
+  !c.special?'Buy this car to upgrade it.':!c.goal?'Developer gift only':c.level===1?'Win a Rivals race':'Win on 3 maps in Pro · '+trophyCount(c)+'/3';
  showCar(i);bodyMat.color.setHex(colors[fleet.paints[i]][1]).convertSRGBToLinear();
  for(const [j,row] of Array.from($('inventory').children).entries()){
   row.querySelector('svg')?.remove();row.insertAdjacentHTML('afterbegin',carArt(j));
   row.setAttribute('aria-pressed',i===j);
   const badge=row.querySelector('b');
-  badge.textContent=j===fleet.equipped?'Equipped':freeCars?'Free':fleet.owned.includes(j)?'Owned':format(cars[j].price)+' CR';
-  badge.className=fleet.owned.includes(j)?'own':'';
+  badge.textContent=j===fleet.equipped?'Equipped':fleet.owned.includes(j)?'Owned':cars[j].special?(cars[j].goal?'Trophy':'Gift'):format(cars[j].price)+' CR';
+  badge.className=fleet.owned.includes(j)?'own':cars[j].special?'special':'';
  }
  const row=$('inventory').children[i],list=$('inventory');
  const bounds=row.getBoundingClientRect(),viewport=list.getBoundingClientRect();
@@ -3393,10 +3481,14 @@ function previewCar(i,feedback=''){
  for(const [label,bar,value] of [['handling','turnBar',c.turn/(1.26*1.12)],['offroad','gripBar',c.trail/1.6]]){
   $(label).textContent=Math.round(value*100)+'/100';$(bar).style.width=value*100+'%';
  }
- const short=c.price-fleet.credits;
- $('buy').disabled=!owned&&short>0;
- $('buy').textContent=selected?'Drive now  →':owned?'Equip car':short>0?'Need '+format(short)+' more':'Buy & equip · '+format(c.price)+' CR';
- $('shopStatus').textContent=feedback||(!owned&&short>0?'Finish races to earn more credits.':'');
+ const locked=c.special&&!owned,short=c.special?0:c.price-fleet.credits;
+ const id=locked?giftId():'';
+ $('buy').disabled=locked?(!id||checkingGifts):!owned&&short>0;
+ $('buy').textContent=selected?'Drive now  →':owned?'Equip car':locked?(checkingGifts?'Checking gifts…':id?'Check gifts':'Locked'):
+  short>0?'Need '+format(short)+' more':'Buy & equip · '+format(c.price)+' CR';
+ $('shopStatus').classList.toggle('gift',!!locked);
+ $('shopStatus').textContent=locked?(feedback?feedback+' · ':'')+(id?'Garage ID · '+id:sharedBoard?'Enable browser storage for gifts.':'Gifts are available in the online game.'):
+  feedback||(!owned&&short>0?'Finish races to earn more credits.':'');
  wallet();garage();
 }
 function openShop(){
@@ -3415,7 +3507,8 @@ function chooseCar(){
  if(browsing===fleet.equipped){closeShop();play();return}
  const c=cars[browsing],first=!fleet.owned.includes(browsing);
  if(first){
-  if(c.price>fleet.credits)return;
+  if(c.special){checkGifts();return}
+  if(!Number.isSafeInteger(c.price)||c.price>fleet.credits)return;
   fleet.credits-=c.price;fleet.owned.push(browsing);
  }
  fleet.equipped=browsing;currentCar=tunedCar(browsing);topSpeed=currentCar.kmh/3.6;
@@ -4084,6 +4177,8 @@ function endEvent(){
   if(podium===1){
    if(wins[mapIndex]<level+1)line='★ '+difficulties[level]+' trophy earned';
    wins[mapIndex]=Math.max(wins[mapIndex],level+1);saveTour();
+   const unlocked=unlockSpecials();
+   if(unlocked.length)line='★ Unlocked · '+unlocked.join(', ');
   }
  }
  const best=topFive(mapIndex,fleet.equipped)[0],pb=best&&elapsed*1000<best.ms;
@@ -4555,7 +4650,7 @@ for(const b of choices)b.onclick=()=>{
 controllerStatus(null);
 updateTouchMode();
 
-garageMode();quality();
+unlockSpecials();garageMode();quality();
 
 makeWorld();
 const savedRace=readCheckpoint();
