@@ -143,6 +143,20 @@ const garage=new Function('assert',`
  assert.deepEqual(unlockSpecials(['eclipse']),[]);
  assert.deepEqual(fleet.owned,[0,12,13,14]);
  assert.equal(fleet.credits,100000);
+ const reward={},$=()=>reward,format=String,mapIndex=0,routePayout=()=>400,obstacles=Array(15);
+ let currentCar,prize,hits;
+ ${section('function payPrize()', "$('buy').onclick=")}
+ for(let i=0;i<cars.length;i++){
+  currentCar=tunedCar(i);
+  for(const [podium,missed,subtotal,extra] of [[0,15,400,60],[0,0,550,83],[250,0,800,120],[750,5,1250,188]]){
+   prize=podium;hits=missed;
+   const before=fleet.credits;
+   payPrize();
+   assert.equal(fleet.credits-before,subtotal+(i>=12?extra:0));
+   assert.equal(reward.textContent.includes('15%'),i>=12);
+  }
+ }
 `);
 garage(assert);
 console.log('Passed purchase blocks, distinct Pro wins, prior trophies and one-time gift claims');
+console.log('Passed finish payouts for all 15 cars including dodge, podium and rounding cases');

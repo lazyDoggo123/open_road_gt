@@ -3066,6 +3066,7 @@ const parts=[
 ];
 // Apply the edition bonus after upgrades. Rivals still use the original pace class.
 const editionBonus=car=>car.special?1.2:1;
+const specialCreditPercent=15;
 const speedLimit=Math.max(...cars.map(c=>(c.kmh+54)*editionBonus(c)));
 const turnLimit=Math.max(...cars.map(c=>c.turn*1.12*editionBonus(c)));
 const trailLimit=Math.max(...cars.map(c=>c.trail*editionBonus(c)));
@@ -3484,7 +3485,8 @@ function previewCar(i,feedback=''){
  const bounds=row.getBoundingClientRect(),viewport=list.getBoundingClientRect();
  if(bounds.top<viewport.top)list.scrollTop+=bounds.top-viewport.top;
  if(bounds.bottom>viewport.bottom)list.scrollTop+=bounds.bottom-viewport.bottom;
- $('carTitle').textContent=c.name;$('carNote').textContent=c.note;
+ $('carTitle').textContent=c.name;
+ $('carNote').textContent=(c.special?'+'+specialCreditPercent+'% CR per finish. ':'')+c.note;
  $('maxKph').textContent=c.kmh+' km/h';$('speedBar').style.width=100*c.kmh/speedLimit+'%';
  for(const [label,bar,value] of [['handling','turnBar',c.turn/turnLimit],['offroad','gripBar',c.trail/trailLimit]]){
   $(label).textContent=Math.round(value*100)+'/100';$(bar).style.width=value*100+'%';
@@ -3523,9 +3525,11 @@ function chooseCar(){
  persist();previewCar(browsing,c.name+(first?' purchased and equipped!':' equipped!')+' Change paint in the garage.');
 }
 function payPrize(){
- const base=routePayout(mapIndex),bonus=10*(obstacles.length-hits);
- fleet.credits+=base+bonus+prize;persist();wallet();
- $('reward').textContent='+'+format(base+bonus+prize)+' credits  ·  '+format(fleet.credits)+' total';
+ const subtotal=routePayout(mapIndex)+10*(obstacles.length-hits)+prize;
+ const extra=currentCar.special?Math.round(subtotal*specialCreditPercent/100):0;
+ const payout=subtotal+extra;
+ fleet.credits+=payout;persist();wallet();
+ $('reward').textContent='+'+format(payout)+' credits'+(extra?' (includes '+format(extra)+' CR special bonus · '+specialCreditPercent+'%)':'')+'  ·  '+format(fleet.credits)+' total';
 }
 $('buy').onclick=chooseCar;
 $('openShop').onclick=$('finishShop').onclick=openShop;
